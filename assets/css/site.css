@@ -199,6 +199,8 @@ button { font: inherit; }
 .prose { max-width: var(--measure); }
 .prose--wide { max-width: 44rem; }
 .prose > :last-child { margin-bottom: 0; }
+/* A plain document page (Kakor): smaller headings, set apart from the text above. */
+.prose--doc h2 { font-size: var(--step-2); margin: 2.25rem 0 0.5rem; }
 
 /* Small uppercase label. Used as a section eyebrow — it names the section
    rather than decorating it, which is why there are no other rules or
@@ -936,8 +938,54 @@ button { font: inherit; }
 .site-foot__akut a { color: #fff; text-decoration: underline; text-underline-offset: 0.2em; }
 .site-foot__base { margin-top: clamp(2.5rem, 6vw, 4rem); font-size: 0.88rem; color: #E8EEEA; display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; }
 .site-foot__base a { color: #E8EEEA; }
+/* "Ändra kakval": a button, because it opens something, dressed as the links beside it. */
+.site-foot__btn { font: inherit; color: #E8EEEA; background: none; border: 0; padding: 0; cursor: pointer; }
+.site-foot__btn:hover { color: #fff; text-decoration: underline; text-underline-offset: 0.2em; }
 .site-foot__logo img { width: 220px; height: auto; margin-bottom: 1.4rem; }
 .site-foot :focus-visible { outline-color: #fff; }
+
+/* --- Kakor ----------------------------------------------------------------
+   The consent question, built by site.js only when the page carries a Google
+   Tag Manager ID. A card in the bottom corner rather than a wall across the
+   page: nothing is blocked while it is open. "Godkänn alla" and "Neka alla"
+   are deliberately the same button, so neither answer is the easier one. */
+[hidden] { display: none !important; }
+.consent {
+  position: fixed; z-index: 150;
+  left: 0; right: 0; bottom: 0;
+  max-height: 100vh; max-height: 100dvh; overflow-y: auto;
+  padding: 1.35rem var(--gutter) 1.5rem;
+  background: var(--paper-hi);
+  border-top: 3px solid var(--linden);
+  box-shadow: 0 -0.5rem 2.5rem rgba(19, 41, 40, 0.18);
+  font-size: 1rem; line-height: 1.6;
+}
+.consent__h { font-size: var(--step-1); margin: 0 0 0.4rem; }
+.consent p { margin: 0 0 1rem; max-width: 38rem; }
+.consent a { color: var(--deep); text-decoration-color: var(--linden); text-underline-offset: 0.2em; }
+.consent a:hover { color: var(--linden-ink); }
+.consent__choices { display: grid; gap: 0.6rem; margin-bottom: 1.1rem; }
+.consent__choices label { display: flex; gap: 0.7rem; align-items: flex-start; cursor: pointer; }
+.consent__choices input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin: 0.2rem 0 0; accent-color: var(--deep); }
+.consent__choices strong { display: block; font-family: var(--display); color: var(--deep); }
+.consent__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.consent__actions .btn { padding: 0.85em 1.3em; }
+.consent__more {
+  font-family: var(--display); font-size: var(--step--1); font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--deep); background: none; border: 0; padding: 0.85em 0.6em; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--linden); text-underline-offset: 0.25em;
+}
+.consent__more:hover { color: var(--linden-ink); }
+@media (min-width: 40rem) {
+  .consent {
+    left: 1.25rem; right: auto; bottom: 1.25rem;
+    width: 27.5rem; max-height: calc(100dvh - 2.5rem);
+    padding: 1.5rem 1.6rem 1.6rem;
+    border-radius: 2px;
+    box-shadow: 0 1rem 3rem rgba(19, 41, 40, 0.22);
+  }
+}
 
 /* --- Motion --------------------------------------------------------------
    One orchestrated moment on load, then section headings fade up once.
@@ -984,7 +1032,7 @@ button { font: inherit; }
 
 /* --- Print ---------------------------------------------------------------- */
 @media print {
-  .site-head, .mobile-nav, .hero__playpause, .hero__media, .hero__scrim, .bleed__media, .bleed__scrim { display: none !important; }
+  .consent, [data-consent-open], .site-head, .mobile-nav, .hero__playpause, .hero__media, .hero__scrim, .bleed__media, .bleed__scrim { display: none !important; }
   body { background: #fff; color: #000; }
 }
 

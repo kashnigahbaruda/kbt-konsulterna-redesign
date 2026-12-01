@@ -126,6 +126,145 @@
     }
   }
 
+  /* Kakor och Google Tag Manager. The build puts the container ID on <html>
+     when there is one. Nothing from Google is requested until the visitor has
+     said yes to statistics or marketing, and then only on the live domain, so
+     staging and local copies show the question without sending anything.
+     The answer is kept in this browser for twelve months. */
+  var gtmId = document.documentElement.getAttribute('data-gtm');
+  if (gtmId) {
+    var KEY = 'kbt-kakval';
+    var YEAR = 365 * 24 * 60 * 60 * 1000;
+    var isLive = /^(www\.)?kbt-konsulterna\.se$/.test(location.hostname);
+    var gtmLoaded = false;
+    var banner = null;
+
+    var readChoice = function () {
+      try {
+        var c = JSON.parse(localStorage.getItem(KEY));
+        if (c && typeof c.t === 'number' && Date.now() - c.t < YEAR) return c;
+      } catch (e) {}
+      return null;
+    };
+    var saveChoice = function (c) {
+      try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
+    };
+
+    window.dataLayer = window.dataLayer || [];
+    var gtag = function () { window.dataLayer.push(arguments); };
+    var signals = function (c) {
+      var ads = c && c.m ? 'granted' : 'denied';
+      return {
+        ad_storage: ads, ad_user_data: ads, ad_personalization: ads,
+        analytics_storage: c && c.s ? 'granted' : 'denied'
+      };
+    };
+    /* Google's own cookies are first-party here, so a withdrawn yes can
+       remove them. Tried with and without the leading-dot domain. */
+    var clearCookies = function () {
+      document.cookie.split(';').forEach(function (pair) {
+        var name = pair.split('=')[0].trim();
+        if (!/^(_ga|_gid|_gat|_gcl|_gac)/.test(name)) return;
+        var gone = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+        document.cookie = gone;
+        document.cookie = gone + '; domain=' + location.hostname;
+        document.cookie = gone + '; domain=.' + location.hostname.replace(/^www\./, '');
+      });
+    };
+    var apply = function (c) {
+      var any = c.s || c.m;
+      if (gtmLoaded) {
+        gtag('consent', 'update', signals(c));
+        if (!c.s || !c.m) clearCookies();
+        return;
+      }
+      if (!any) return;
+      /* Consent Mode: everything denied by default, then what was agreed to.
+         Both are queued before the container loads, so its tags see them. */
+      gtag('consent', 'default', signals(null));
+      gtag('consent', 'update', signals(c));
+      if (!isLive) return;
+      gtmLoaded = true;
+      window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtmId);
+      document.head.appendChild(s);
+    };
+
+    var infoLink = document.querySelector('[data-consent-info]');
+    var closeBanner = function (returnTo) {
+      if (!banner) return;
+      banner.parentNode.removeChild(banner);
+      banner = null;
+      if (returnTo && document.contains(returnTo)) returnTo.focus();
+    };
+    var openBanner = function (opener) {
+      if (banner) { banner.querySelector('button').focus(); return; }
+      var c = readChoice() || { s: false, m: false };
+      banner = document.createElement('section');
+      banner.className = 'consent';
+      banner.setAttribute('aria-labelledby', 'consent-h');
+      banner.innerHTML =
+        '<h2 id="consent-h" class="consent__h">Får vi använda kakor?</h2>' +
+        '<p>Vi vill se hur webbplatsen används och om våra annonser gör nytta. ' +
+        'Det gör vi med kakor från Google, och bara om du säger ja.' +
+        (infoLink ? ' <a href="' + infoLink.getAttribute('href') + '">Läs mer om kakor</a>' : '') +
+        '</p>' +
+        '<div class="consent__choices" hidden>' +
+        '<label><input type="checkbox" name="s"><span><strong>Statistik</strong> ' +
+        'Hur webbplatsen används, med Google Analytics.</span></label>' +
+        '<label><input type="checkbox" name="m"><span><strong>Marknadsföring</strong> ' +
+        'Om våra annonser leder till kontakt, med Google Ads.</span></label>' +
+        '</div>' +
+        '<div class="consent__actions">' +
+        '<button type="button" class="btn btn--primary" data-act="all">Godkänn alla</button>' +
+        '<button type="button" class="btn btn--primary" data-act="none">Neka alla</button>' +
+        '<button type="button" class="consent__more" data-act="more" aria-expanded="false">Anpassa</button>' +
+        '</div>';
+      var choices = banner.querySelector('.consent__choices');
+      var boxS = banner.querySelector('[name="s"]');
+      var boxM = banner.querySelector('[name="m"]');
+      boxS.checked = !!c.s;
+      boxM.checked = !!c.m;
+      banner.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-act]') : null;
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'more') {
+          choices.hidden = false;
+          b.setAttribute('data-act', 'save');
+          b.removeAttribute('aria-expanded');
+          b.className = 'btn btn--ghost';
+          b.textContent = 'Spara mitt val';
+          boxS.focus();
+          return;
+        }
+        var next = {
+          s: act === 'all' || (act === 'save' && boxS.checked),
+          m: act === 'all' || (act === 'save' && boxM.checked),
+          t: Date.now()
+        };
+        saveChoice(next);
+        apply(next);
+        closeBanner(opener);
+      });
+      /* First in the document, so a keyboard or screen-reader visitor meets
+         the question before the page, though it is drawn at the bottom. */
+      document.body.insertBefore(banner, document.body.firstChild);
+      if (opener) banner.querySelector('button').focus();
+    };
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-consent-open]'), function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () { openBanner(b); });
+    });
+
+    var stored = readChoice();
+    if (stored) apply(stored);
+    else openBanner(null);
+  }
+
   /* Reveal-on-scroll for section heads (heading and text together), cards,
      steps and router rows. Elements start hidden only when this runs, so a
      no-JS visitor sees everything. */

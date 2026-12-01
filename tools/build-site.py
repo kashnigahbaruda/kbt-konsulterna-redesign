@@ -27,6 +27,14 @@ ORG_ID = SITE + '/#organisation'
 # tools/deploy.sh builds with KBT_LIVE=1 in a temporary copy, so the files in
 # this repo stay the preview and the live site never gets noindex.
 PREVIEW = os.environ.get('KBT_LIVE') != '1'
+# The Google Tag Manager container, which the ads agency manages. Same ID as
+# on the old WordPress site.
+# Empty means no tracking at all: no consent banner, no cookie page, no footer
+# links. When set, every page carries the ID and assets/js/site.js asks for
+# consent first; nothing from Google loads before a yes, and only on the live
+# domain. KBT_GTM_ID overrides it for a trial build.
+GTM_ID = os.environ.get('KBT_GTM_ID', 'GTM-MP36PHZ5')
+assert not GTM_ID or re.fullmatch(r'GTM-[A-Z0-9]+', GTM_ID), f'odd GTM ID: {GTM_ID}'
 # Where the preview is actually served. Share cards need an absolute image URL
 # that resolves, and kbt-konsulterna.se does not host these files yet, so while
 # PREVIEW is on og:image points here instead.
@@ -273,7 +281,7 @@ def ticks(items, two=False, extra=''):
 
 
 HEAD_TPL = '''<!doctype html>
-<html lang="sv">
+<html lang="sv"{gtm}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -399,7 +407,7 @@ FOOT_TPL = '''</main>
     <div class="site-foot__base">
       <span>KBT Konsulterna, Psykologmottagning i Uppsala AB</span>
       <a href="https://www.facebook.com/KBTKonsulterna/">Facebook</a>
-      <span>Leg. psykologer · Tystnadsplikt</span>
+      <span>Leg. psykologer · Tystnadsplikt</span>{kakor}
     </div>
   </div>
 </footer>
@@ -432,6 +440,14 @@ def crumb_trail(body, base, path):
     return trail
 
 
+# Footer links that only exist when there is tracking to consent to. site.js
+# reads the cookie page's address from the first, and un-hides the second
+# (a button that reopens the consent question) once it is wired up.
+KAKOR_FOOT = '''
+      <a href="{base}om-oss/kakor.html" data-consent-info>Kakor</a>
+      <button type="button" class="site-foot__btn" data-consent-open hidden>Ändra kakval</button>'''
+
+
 def page(path, title, desc, body, ogimg='samtalsrum', extra='', ogtitle=None,
          noindex=False, base=None):
     """noindex: utility pages (thank-you, error, 404) that must never be indexed,
@@ -454,6 +470,7 @@ def page(path, title, desc, body, ogimg='samtalsrum', extra='', ogtitle=None,
     ogw, ogh = dim(f'assets/img/{ogimg}.jpg')
     head = HEAD_TPL.format(
         robots=robots, canon=canon, ogw=ogw, ogh=ogh, css_v=CSS_V,
+        gtm=f' data-gtm="{GTM_ID}"' if GTM_ID else '',
         title=H.escape(title), desc=H.escape(desc), canonical=canonical,
         ogtitle=H.escape(ogtitle or title), site=SITE, ogimg=ogimg, base=base,
         assets=PREVIEW_SITE if PREVIEW else SITE,
@@ -466,7 +483,8 @@ def page(path, title, desc, body, ogimg='samtalsrum', extra='', ogtitle=None,
         book_label='Kontakta oss' if book_for(path) is ORG_BOOK else BOOK[0],
         book_href=book_for(path)[1])
     foot = FOOT_TPL.format(base=base, js_v=JS_V, addr=ADDR, tel=TEL, tel_href=TEL_HREF, mail=MAIL,
-                           logo_w=LOGO_W, logo_h=LOGO_H)
+                           logo_w=LOGO_W, logo_h=LOGO_H,
+                           kakor=KAKOR_FOOT.format(base=base) if GTM_ID else '')
     # A relative href ending in "/" resolves over HTTP but 404s over file://,
     # which this build promises works. Normalise them all rather than relying on
     # every hand-written link in the article copy remembering to say index.html.
@@ -1854,6 +1872,62 @@ def build_faq():
                 body, ogimg='samtalsrum', extra=extra)
 
 
+def build_kakor():
+    """What the consent banner links to. Only built when GTM_ID is set."""
+    b = '../'
+    body = f'''
+<section class="band">
+  <div class="wrap">
+    <p class="crumb">
+      <a class="a-link" href="{b}index.html">Hem</a><span>/</span>
+      <a class="a-link" href="{b}om-oss/index.html">Om oss</a><span>/</span>Kakor
+    </p>
+    <div class="split">
+      <div>
+        <p class="eyebrow">Kakor</p>
+      </div>
+      <div class="prose prose--wide prose--doc" style="min-width:0">
+        <h1 style="font-size:var(--step-4);margin-bottom:clamp(1.5rem,3vw,2.25rem)">Kakor på den här webbplatsen</h1>
+        <p>En kaka (cookie) är en liten textfil som en webbplats sparar i din webbläsare.
+        Vi använder kakor för två saker, och bara om du har sagt ja till det. Säger du nej
+        fungerar webbplatsen precis som vanligt.</p>
+
+        <h2>Statistik</h2>
+        <p>Med Google Analytics ser vi hur många som besöker webbplatsen och vilka sidor som
+        blir lästa, så att vi kan göra den bättre. Kakorna heter bland annat <code>_ga</code>
+        och sparas i upp till två år.</p>
+
+        <h2>Marknadsföring</h2>
+        <p>Vi annonserar på Google. Med Google Ads ser vi om den som har klickat på en annons
+        sedan hör av sig till oss, så att vi vet om annonserna gör nytta. Kakorna heter bland
+        annat <code>_gcl_au</code> och sparas i upp till 90 dagar.</p>
+
+        <h2>Så går det till</h2>
+        <p>Verktygen laddas genom Google Tag Manager, och först när du har godkänt minst en av
+        kategorierna. Då får Google veta vilka sidor du besöker här, din IP-adress och
+        uppgifter om din webbläsare. Google LLC kan behandla uppgifterna utanför EU.</p>
+        <p>Ditt val sparas i din egen webbläsare i tolv månader. Sedan frågar vi igen.</p>
+
+        <h2>Ändra ditt val</h2>
+        <p>Du kan ändra dig när du vill. Säger du nej tar vi bort kakorna och slutar mäta.</p>
+        <p><button type="button" class="btn btn--primary" data-consent-open hidden>Ändra kakval</button></p>
+        <noscript><p>Din webbläsare kör inte JavaScript. Då laddas inga mätverktyg och inga
+        kakor sätts.</p></noscript>
+
+        <h2>Frågor</h2>
+        <p>KBT Konsulterna, Psykologmottagning i Uppsala AB ansvarar för webbplatsen. Hör av
+        dig till <a href="mailto:{MAIL}">{MAIL}</a> om du undrar över något.</p>
+      </div>
+    </div>
+  </div>
+</section>
+'''
+    return page('om-oss/kakor.html', 'Kakor på webbplatsen | KBT-Konsulterna',
+                'Vilka kakor KBT-Konsulternas webbplats använder, vad de är till för och '
+                'hur du ändrar ditt val. Inga kakor sätts utan att du har sagt ja.',
+                body, ogimg='samtalsrum')
+
+
 # ==========================================================================
 # Om oss
 # ==========================================================================
@@ -2584,6 +2658,8 @@ def build_sitemap():
                  'priser/', 'kontakt/', 'om-oss/', 'om-oss/vanliga-fragor.html',
                  'akut-hjalp/'):
         urls.append(path)
+    if GTM_ID:
+        urls.append('om-oss/kakor.html')
     urls += [f'medarbetare/{p["slug"]}.html' for p in TEAM]
     for section in TREE:
         for parent in section['children']:
@@ -2814,6 +2890,9 @@ def main():
         total += fn()
         pages += 1
     pages += 2                                    # tack + fel, built by one function
+    if GTM_ID:
+        total += build_kakor()
+        pages += 1
     for p in TEAM:
         total += build_bio(p)
         pages += 1

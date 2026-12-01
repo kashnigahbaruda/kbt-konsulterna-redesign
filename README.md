@@ -23,6 +23,27 @@ python3 -m http.server 8000
 
 ---
 
+## Tracking and cookies
+
+`GTM_ID` at the top of `tools/build-site.py` holds the Google Tag Manager container ID
+(the ads agency's, carried over from the old site). Empty it and all of this goes away.
+With it set, the build adds:
+
+- the ID on every page's `<html data-gtm>`, which `assets/js/site.js` reads
+- a consent question (Godkänn alla / Neka alla / Anpassa: statistik, marknadsföring)
+- `om-oss/kakor.html`, plus "Kakor" and "Ändra kakval" in the footer
+
+Nothing from Google is requested before a yes, and only on kbt-konsulterna.se itself:
+staging and local copies show the question but never load the container. The choice is
+passed to the container as Google Consent Mode v2 signals (`analytics_storage`,
+`ad_storage`, `ad_user_data`, `ad_personalization`) and kept in the browser for twelve
+months. `KBT_GTM_ID=GTM-… python3 tools/build-site.py` makes a trial build.
+
+The contact forms end on `/kontakt/tack.html`; the old site's thank-you page was
+`/tack-for-din-forfragan/`, so conversion triggers in the container need the new address.
+
+---
+
 ## What's here
 
 ```
@@ -43,8 +64,9 @@ priser/                       Prices, terms, region referrals
 kontakt/                      Contact, both forms, directions
 om-oss/                       About, what KBT is, evidence base, video calls, licensing
 om-oss/vanliga-fragor.html    All 16 FAQs
+om-oss/kakor.html             Cookies: what is set after consent, and how to change the choice
 akut-hjalp/                   Emergency help
-sitemap.xml                   Generated — all 57 canonical URLs
+sitemap.xml                   Generated — all 58 canonical URLs
 robots.txt                    Generated — allows everything, points at the sitemap
 
 assets/css/site.css           The whole design system, ~880 lines
@@ -61,7 +83,7 @@ tools/old-site-text.json      The bios and FAQ from the old site, which the buil
 .github/workflows/cleanup-wordpress.yml  Run by hand once after launch: removes the old WordPress files
 ```
 
-57 pages, restructured from the current site's 108. The current site runs two complete
+58 pages, restructured from the current site's 108. The current site runs two complete
 parallel content trees at once — seven page pairs are byte-identical at two indexable URLs —
 and buries booking and prices inside a 12-item "OM OSS & INFO" menu.
 
@@ -212,7 +234,7 @@ the contrast, icon and Lighthouse figures below are from the 55-page run:
   burger, and scroll reveals only hide content once JS is present. The hero load sequence is
   opt-in via `prefers-reduced-motion: no-preference`, so content is never hidden waiting on
   an animation that may not run
-- Every one of the 57 pages has a unique `<title>`, meta description and canonical URL —
+- Every one of the 58 pages has a unique `<title>`, meta description and canonical URL —
   verified, no duplicates
 - `MedicalBusiness`, `FAQPage`, `BreadcrumbList`, `MedicalWebPage` and `ProfilePage`/`Person`
   structured data; every JSON-LD block parses. `BreadcrumbList` is read back out of each
@@ -234,7 +256,7 @@ fetch the 1000/900 file at nearly twice the bytes. On heroes and bios that file 
 ## Regenerating
 
 The pages are plain static HTML and can be edited directly. They were *generated* from
-`tools/build-site.py`, which holds the shared header, footer and navigation so 57 pages
+`tools/build-site.py`, which holds the shared header, footer and navigation so 58 pages
 couldn't drift apart. The topic copy lives in `tools/articles.py`, and the hubs link into it
 from the same data, so a hub card and its page cannot disagree. If you take over the HTML by hand, retire the generator rather than
 running both.
